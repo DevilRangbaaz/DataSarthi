@@ -78,6 +78,30 @@ class ReportTests(unittest.TestCase):
         self.assertIn("50.0%", html)
         self.assertIn("Record 3", html)
 
+    def test_html_redacts_headers_and_required_column_names(self):
+        data = "customer_ssn,customer_ssn\n123-45-6789,987-65-4321\n"
+        out = self.path.with_suffix(".redacted.html")
+        result = self.cli(data, "--html", out, "--redact-headers",
+                          "--require-column", "private_account_id", strict=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["columns"][0]["name"], "customer_ssn")
+        self.assertIn(b"private_account_id", result.stderr)
+
+        html = out.read_text(encoding="utf-8")
+        self.assertNotIn("customer_ssn", html)
+        self.assertNotIn("private_account_id", html)
+        self.assertNotIn("123-45-6789", html)
+        self.assertIn("Column 1", html)
+        self.assertIn("Column 2", html)
+        self.assertEqual(html.count("Duplicate"), 2)
+        self.assertIn("One or more required columns are missing", html)
+
+    def test_redact_headers_requires_html(self):
+        result = self.cli("customer_ssn\n123\n", "--redact-headers", strict=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b"--redact-headers requires --html", result.stderr)
+        self.assertEqual(result.stdout, b"")
+
     def test_no_denominator(self):
         self.path.write_text("header\n")
         self.assertIn("—", render_html(audit(self.path)))
