@@ -8,13 +8,21 @@ from collections import Counter
 from pathlib import Path
 
 
+def _read_rows(stream, delimiter):
+    reader = csv.reader(stream, delimiter=delimiter, strict=True)
+    try:
+        yield from reader
+    except csv.Error as exc:
+        raise csv.Error(f"CSV line {reader.line_num}: {exc}") from exc
+
+
 def audit(path, delimiter=",", missing=("",), sample_limit=5):
     """Return aggregate counts and malformed record positions, never cell values."""
     if sample_limit < 0:
         raise ValueError("sample_limit must be nonnegative")
     markers = {v.strip().casefold() for v in missing}
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.reader(stream, delimiter=delimiter, strict=True)
+        reader = _read_rows(stream, delimiter)
         header = [h.strip() for h in next(reader, [])]
         if not header:
             raise ValueError("Expected a CSV header")

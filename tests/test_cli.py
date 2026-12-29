@@ -58,6 +58,22 @@ class ReportTests(unittest.TestCase):
     def test_clean(self):
         self.assertEqual(self.cli("a,b\n0,1").returncode, 0)
 
+    def test_bad_quote_reports_last_physical_line(self):
+        for data, line in [('id,"private\n', 1), ('id,city\n1,"private\n', 2),
+                           ('id,city\n1,"north\nsouth"\n2,"private\ncontinued', 5)]:
+            for strict in (False, True):
+                with self.subTest(line=line, strict=strict):
+                    result = self.cli(data, strict=strict)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertEqual(result.stdout, b"")
+                    self.assertNotIn(b"private", result.stderr)
+                    self.assertIn(f"line {line}: unexpected end of data".encode(), result.stderr)
+
+    def test_quoted_line_break_is_one_record(self):
+        result = self.cli('id,city\n1,"north\nsouth"\n')
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(json.loads(result.stdout)["valid_records"], 1)
+
     def test_quality_gate(self):
         for data in ["a,A\n1,2", "a,b\n1", "a,\n1,2", "a,b\n,2", "a\n x "]:
             with self.subTest(data=data):
