@@ -15,25 +15,28 @@ def audit(path, delimiter=",", missing=("",), sample_limit=5):
     markers = {v.strip().casefold() for v in missing}
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, delimiter=delimiter, strict=True)
-        header = [h.strip() for h in next(reader, [])]
-        if not header:
-            raise ValueError("Expected a CSV header")
-        counts = Counter(h.casefold() for h in header)
-        columns = [dict(position=i, name=h, duplicate=counts[h.casefold()] > 1,
-                        missing=0, padded=0) for i, h in enumerate(header, 1)]
-        valid = invalid = 0
-        examples = []
-        for index, row in enumerate(reader, 1):
-            if len(row) != len(columns):
-                invalid += 1
-                if len(examples) < sample_limit:
-                    examples.append(dict(record=index, fields=len(row)))
-                continue
-            valid += 1
-            for col, value in zip(columns, row):
-                clean = value.strip()
-                col["missing"] += clean.casefold() in markers
-                col["padded"] += clean != value
+        try:
+            header = [h.strip() for h in next(reader, [])]
+            if not header:
+                raise ValueError("Expected a CSV header")
+            counts = Counter(h.casefold() for h in header)
+            columns = [dict(position=i, name=h, duplicate=counts[h.casefold()] > 1,
+                            missing=0, padded=0) for i, h in enumerate(header, 1)]
+            valid = invalid = 0
+            examples = []
+            for index, row in enumerate(reader, 1):
+                if len(row) != len(columns):
+                    invalid += 1
+                    if len(examples) < sample_limit:
+                        examples.append(dict(record=index, fields=len(row)))
+                    continue
+                valid += 1
+                for col, value in zip(columns, row):
+                    clean = value.strip()
+                    col["missing"] += clean.casefold() in markers
+                    col["padded"] += clean != value
+        except csv.Error as exc:
+            raise csv.Error(f"line {reader.line_num}: {exc}") from exc
     return dict(valid_records=valid, malformed_records=invalid,
                 malformed_examples=examples, columns=columns)
 

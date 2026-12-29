@@ -63,6 +63,21 @@ class ReportTests(unittest.TestCase):
             with self.subTest(data=data):
                 self.assertEqual(self.cli(data).returncode, 1)
 
+    def test_csv_error_reports_line(self):
+        for data, line, secret in [('"id,city\n1,Delhi\n', 2, "Delhi"),
+                                   ('id,city\n1,Agra\n2,"open\n', 3, "open")]:
+            with self.subTest(data=data):
+                r = self.cli(data)
+                self.assertEqual(r.returncode, 2)
+                self.assertEqual(r.stdout, b"")
+                self.assertIn(f"line {line}: unexpected end of data".encode(), r.stderr)
+                self.assertNotIn(secret.encode(), r.stderr)
+
+    def test_multiline_field(self):
+        r = self.cli('id,city\n1,"Agra\nIndia"\n2,Delhi\n')
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(json.loads(r.stdout)["valid_records"], 2)
+
     def test_exclusive_creation(self):
         data = "amount\n123"
         self.assertEqual(self.cli(data, "--html", self.path).returncode, 2)
