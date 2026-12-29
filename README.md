@@ -41,12 +41,13 @@ datasarthi sample.csv --missing NA --fail-on-issues
 datasarthi sample.csv --min-rows 1 --require-column city --require-column amount
 ```
 
-JSON goes to standard output. Exit code 0 means the scan completed. With --fail-on-issues, exit code 1 means the scan found malformed records, empty or duplicate headers, missing cells or padded values. Code 2 indicates an input, argument or output error. HTML output uses a new filename to avoid overwriting data.
+JSON goes to standard output. Exit code 0 means the scan completed. With --fail-on-issues, exit code 1 means the scan found malformed records, empty or duplicate headers, missing cells or padded values. Code 2 indicates an input, argument or output error. HTML output uses a new filename to avoid overwriting data. Add `--redact-headers` with `--html` to replace source column names with positional labels and hide missing-required-column names in the HTML report. This redaction applies only to HTML: JSON and standard-error diagnostics remain unchanged and can contain source or requested column names.
 
 The second command checks that the export has at least one valid record and both named columns.
 Either check can fail independently of `--fail-on-issues`. A failed check exits with code 1
 and explains the problem on standard error and in the optional HTML report. JSON stays unchanged.
 
+- `--redact-headers` requires `--html`; it redacts column names and required-column failure details in the HTML report only.
 - `--min-rows N` accepts a nonnegative integer (default 0). The header and records with the wrong field count do not count.
 - Repeat `--require-column NAME` for each required header. Matching ignores surrounding whitespace and case. Blank requests are invalid. Duplicate headers satisfy the name check but still fail `--fail-on-issues`.
 
@@ -66,6 +67,6 @@ if has_issues(report):
 - Header comparisons ignore outer spaces and case. Repeated names retain separate positions.
 - Empty and whitespace-only cells count as missing by default. Repeat --missing for extra case-insensitive markers. A cell can be both padded and missing.
 - Counts and percentages exclude rows with the wrong number of fields. The first five such records are listed by position after the header. Quoted line breaks stay in the same record.
-- Reports contain column names and aggregate counts. Review the headers before sharing. Invalid quotes can stop parsing. A header-only file has no data to assess. Dates, types and duplicate data rows are outside the current checks.
+- Reports normally contain column names and aggregate counts. Use `--redact-headers` for HTML reports shared outside your team; JSON and stderr are not redacted. Invalid quotes can stop parsing. A header-only file has no data to assess. Dates, types and duplicate data rows are outside the current checks.
 
 MIT license. Developed with AI assistance.

@@ -46,13 +46,18 @@ def has_issues(report):
     ))
 
 
-def render_html(report, *, failures=()):
-    """Render a self-contained report with escaped headers and no row values."""
+def render_html(report, *, failures=(), redact_headers=False):
+    """Render a self-contained report with escaped headers and no row values.
+
+    When ``redact_headers`` is true, replace source column names and required-
+    column failure details in the HTML output only.
+    """
     valid = report["valid_records"]
     invalid = report["malformed_records"]
     rows = []
     for c in report["columns"]:
-        name = escape(c["name"]) or "<i>Unnamed</i>"
+        name = (f"Column {c['position']}" if redact_headers
+                else escape(c["name"]) or "<i>Unnamed</i>")
         if c["duplicate"]:
             name += " <small>Duplicate</small>"
         pct = f'{100 * c["missing"] / valid:.1f}%' if valid else "—"
@@ -64,7 +69,15 @@ def render_html(report, *, failures=()):
     status = "Review needed" if failures or has_issues(report) else "Checks passed"
     warnings = ""
     if failures:
-        items = "".join(f"<li>{escape(message)}</li>" for message in failures)
+        display_failures = list(failures)
+        if redact_headers:
+            display_failures = [
+                "One or more required columns are missing"
+                if message.startswith("Missing required column:") else message
+                for message in display_failures
+            ]
+            display_failures = list(dict.fromkeys(display_failures))
+        items = "".join(f"<li>{escape(message)}</li>" for message in display_failures)
         warnings = f"<h2>Unmet requirements</h2><ul>{items}</ul>"
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -90,12 +103,16 @@ def main():
     parser.add_argument("--delimiter", default=",")
     parser.add_argument("--missing", action="append", default=[""])
     parser.add_argument("--html", metavar="PATH", help="Create a new offline HTML report")
+    parser.add_argument("--redact-headers", action="store_true",
+                        help="Hide source column names in HTML output (requires --html)")
     parser.add_argument("--fail-on-issues", action="store_true", help="Exit 1 on quality issues")
     parser.add_argument("--min-rows", type=int, default=0, metavar="N",
                         help="Require at least N valid records")
     parser.add_argument("--require-column", action="append", default=[], metavar="NAME",
                         help="Require a header name (case-insensitive, repeatable)")
     args = parser.parse_args()
+    if args.redact_headers and not args.html:
+        parser.error("--redact-headers requires --html")
     if args.min_rows < 0:
         parser.error("--min-rows must be nonnegative")
     required = [name.strip() for name in args.require_column]
@@ -114,7 +131,8 @@ def main():
                     failures.append(f"Missing required column: {name}")
         if args.html:
             with open(args.html, "x", encoding="utf-8") as output:
-                output.write(render_html(report, failures=failures))
+                output.write(render_html(report, failures=failures,
+                                         redact_headers=args.redact_headers))
     except (OSError, ValueError, TypeError, csv.Error) as exc:
         parser.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, indent=2))
