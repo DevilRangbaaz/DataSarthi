@@ -89,6 +89,8 @@ def main():
     parser.add_argument("file")
     parser.add_argument("--delimiter", default=",")
     parser.add_argument("--missing", action="append", default=[""])
+    parser.add_argument("--sample-limit", type=int, default=5, metavar="N",
+                        help="Show the first N malformed records (default 5, 0 hides examples)")
     parser.add_argument("--html", metavar="PATH", help="Create a new offline HTML report")
     parser.add_argument("--fail-on-issues", action="store_true", help="Exit 1 on quality issues")
     parser.add_argument("--min-rows", type=int, default=0, metavar="N",
@@ -102,7 +104,7 @@ def main():
     if "" in required:
         parser.error("--require-column cannot be blank")
     try:
-        report = audit(args.file, args.delimiter, args.missing)
+        report = audit(args.file, args.delimiter, args.missing, sample_limit=args.sample_limit)
         failures = []
         valid = report["valid_records"]
         if valid < args.min_rows:
