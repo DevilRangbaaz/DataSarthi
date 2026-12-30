@@ -21,6 +21,18 @@ class ReportTests(unittest.TestCase):
             cmd.append("--fail-on-issues")
         return subprocess.run([*cmd, *args], capture_output=True)
 
+    def test_sample_limit(self):
+        data = "a,b\n" + "1\n" * 7
+        for limit, strict in [(0, True), (2, False), (7, True)]:
+            with self.subTest(limit=limit):
+                result = self.cli(data, "--sample-limit", str(limit), strict=strict)
+                self.assertEqual(result.returncode, int(strict))
+                report = json.loads(result.stdout)
+                self.assertEqual(report["malformed_records"], 7)
+                self.assertEqual(report["malformed_examples"],
+                                 [dict(record=i+1, fields=1) for i in range(limit)])
+        self.assertEqual(self.cli(data, "--sample-limit", "-1").returncode, 2)
+
     def test_min_rows(self):
         self.assertEqual(self.cli("a,b\n").returncode, 0)
         self.assertEqual(self.cli("a,b\n", "--min-rows", "0").returncode, 0)

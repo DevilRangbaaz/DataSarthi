@@ -41,6 +41,10 @@ datasarthi sample.csv --missing NA --fail-on-issues
 datasarthi sample.csv --min-rows 1 --require-column city --require-column amount
 ```
 
+Use `--sample-limit 10` to include the first ten malformed record positions
+and field counts in JSON and HTML. The default is five. Set `--sample-limit 0`
+to omit examples while keeping totals and exit codes unchanged.
+
 JSON goes to standard output. Exit code 0 means the scan completed. With --fail-on-issues, exit code 1 means the scan found malformed records, empty or duplicate headers, missing cells or padded values. Code 2 indicates an input, argument or output error. HTML output uses a new filename to avoid overwriting data.
 
 The second command checks that the export has at least one valid record and both named columns.
