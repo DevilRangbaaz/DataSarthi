@@ -1,9 +1,11 @@
 import json
+import os
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from datasarthi import audit, render_html
 
@@ -57,6 +59,14 @@ class ReportTests(unittest.TestCase):
 
     def test_clean(self):
         self.assertEqual(self.cli("a,b\n0,1").returncode, 0)
+
+    def test_unicode_headers_with_redirected_output(self):
+        with patch.dict(os.environ, PYTHONIOENCODING="cp1252"):
+            for header in ("café", "şehir"):
+                with self.subTest(header=header):
+                    result = self.cli(f"{header}\n1\n", strict=False)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout)["columns"][0]["name"], header)
 
     def test_quality_gate(self):
         for data in ["a,A\n1,2", "a,b\n1", "a,\n1,2", "a,b\n,2", "a\n x "]:

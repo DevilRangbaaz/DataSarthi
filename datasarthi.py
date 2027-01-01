@@ -117,7 +117,8 @@ def main():
                 output.write(render_html(report, failures=failures))
     except (OSError, ValueError, TypeError, csv.Error) as exc:
         parser.error(str(exc))
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    # Redirected stdout on Windows can use a legacy code page instead of UTF-8.
+    print(json.dumps(report, ensure_ascii=sys.stdout.encoding != "utf-8", indent=2))
     for message in failures:
         print(message, file=sys.stderr)
     if failures or (args.fail_on_issues and has_issues(report)):
